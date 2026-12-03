@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String         @id @default(cuid())
+  email               String         @unique
+  passwordHash        String
+  name                String
+  telegramChatId      String?        @unique
+  timezone            String         @default("Asia/Jakarta")
+  themeColor          String         @default("biru")
+  darkMode            String         @default("system") // system | light | dark
+  streakDays          Int            @default(1)
+  lastActiveDate      String?
+  dailySummaryEnabled Boolean        @default(true)
+  createdAt           DateTime       @default(now())
+
+  courses       Course[]
+  tasks         Task[]
+  activities    Activity[]
+  reminderRules ReminderRule[]
+  notifications Notification[]
+  telegramLinks TelegramLink[]
+}
+
+model Course {
+  id       String     @id @default(cuid())
+  userId   String
+  name     String
+  color    String     @default("biru") // biru, magenta, hijau, ungu, aqua, oranye, pink
+  lecturer String?
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schedules Schedule[]
+  tasks     Task[]
+}
+
+model Schedule {
+  id        String  @id @default(cuid())
+  courseId  String
+  dayOfWeek Int     // 1 = Senin ... 6 = Sabtu
+  startTime String  // "08:00"
+  endTime   String  // "09:40"
+  room      String?
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+}
+
+model Task {
+  id         String   @id @default(cuid())
+  userId     String
+  courseId   String?
+  title      String
+  notes      String?
+  deadlineAt DateTime
+  status     String   @default("pending") // pending | in_progress | done
+  snoozeUntil DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+}
+
+model Activity {
+  id       String    @id @default(cuid())
+  userId   String
+  title    String
+  startAt  DateTime
+  endAt    DateTime?
+  location String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ReminderRule {
+  id            String  @id @default(cuid())
+  userId        String
+  type          String  // task | course | activity | daily
+  offsetMinutes Int
+  enabled       Boolean @default(true)
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+}
+
+model Notification {
+  id      String   @id @default(cuid())
+  userId  String
+  refType String   // task | schedule | activity | daily
+  refId   String
+  ruleId  String
+  sentAt  DateTime @default(now())
+
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rule ReminderRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@unique([refType, refId, ruleId])
+}
+
+model TelegramLink {
+  id        String    @id @default(cuid())
+  userId    String
+  code      String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
